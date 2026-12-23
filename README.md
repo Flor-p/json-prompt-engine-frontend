@@ -10,7 +10,7 @@ Tu historial de prompts queda guardado en base de datos real, no en el browser
 Copiás el output con un click y lo pegás directo en el modelo
 
 Modelos soportados:
-→ Imagen: Midjourney V8.1, Stable Diffusion (A1111), Gemini 2.5 Pro/Flash
+→ Imagen: Midjourney V9, Stable Diffusion (A1111), Gemini 2.5 Pro/Flash
 → Video: Runway Gen-4, Luma Dream Machine, Kling 3.0, Seedance 2.0
 Features clave:
 → Campos específicos por modelo — no genéricos

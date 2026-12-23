@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePromptStore } from '@/lib/store';
-import { getModelsByTab, getModelById } from '@/config/modelSchemas';
+import { getModelsByTab, getModelById, isFieldVisible } from '@/config/modelSchemas';
 import { transformData } from '@/lib/transformers';
 import { FieldRenderer } from '@/components/FieldRenderer';
 import { JsonEditor } from '@/components/JsonEditor';
@@ -226,7 +226,7 @@ export default function Home() {
             </h2>
             {currentModelSchema && (
               <div className="space-y-4">
-                {currentModelSchema.fields.map((field) => (
+                {currentModelSchema.fields.filter((f) => isFieldVisible(f, currentData)).map((field) => (
                   <FieldRenderer
                     key={field.name}
                     field={field}
@@ -280,7 +280,7 @@ export default function Home() {
       />
 
       <footer className="font-mono text-xs py-4 text-center text-black dark:text-[#FEFF00]">
-        JSON Prompt Engine v1.5.0 · Built by Flor Paramidani ·{' '}
+        JSON Prompt Engine v1.6.0 · Built by Flor Paramidani ·{' '}
         <a
           href="https://www.linkedin.com/in/florpara/"
           target="_blank"
