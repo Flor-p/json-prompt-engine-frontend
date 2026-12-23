@@ -70,8 +70,24 @@ const FIELD_RULES: Record<string, string> = {
   constraints: 'English. Always starts with "subtitles, captions, watermark", plus anything specific to avoid. Never contradicts the premise or other fields.',
 };
 
-function fieldToJsonSchema(field: Field): Record<string, unknown> {
-  const description = [FIELD_RULES[field.name], field.description].filter(Boolean).join(' ');
+/** Per-model overrides of FIELD_RULES, keyed by model id and field name. */
+const MODEL_FIELD_RULES: Record<string, Record<string, string>> = {
+  midjourney: {
+    subject:
+      'English. The full still image: who or what, what they do, where they are, key objects and textures, and where each thing sits in the frame. Concrete and visual. Max 80 words. Do not repeat style, mood, lighting or camera.',
+    camera: 'English. Still image: shot size + angle + lens. No camera movement. Max 12 words.',
+    on_screen_text:
+      'Leave it BLANK ("") unless the brief explicitly asks for words in the image. If asked: the exact words, in the language and spelling of the brief, accents included. No quotation marks.',
+    v: 'Omit unless the brief names a Midjourney version.',
+    thinking:
+      'true only for hard images: several subjects doing different things, a strict layout, a diagram, or more than one line of text. Otherwise false (it costs extra GPU time).',
+    tile: '"off" unless the brief asks for a seamless or repeating pattern: "both" for all-over patterns, "x" for horizontal borders, "y" for vertical strips.',
+  },
+};
+
+function fieldToJsonSchema(field: Field, modelId: string): Record<string, unknown> {
+  const rule = MODEL_FIELD_RULES[modelId]?.[field.name] ?? FIELD_RULES[field.name];
+  const description = [rule, field.description].filter(Boolean).join(' ');
 
   switch (field.type) {
     case 'select':
@@ -107,7 +123,7 @@ function buildTool(schema: ModelSchema) {
         'Starts with "IDEA: " — the creative twist in one punchy line, in the language of the brief (max 25 words). Mention any character swap after it.',
     },
   };
-  for (const field of creative) properties[field.name] = fieldToJsonSchema(field);
+  for (const field of creative) properties[field.name] = fieldToJsonSchema(field, schema.id);
 
   return {
     name: TOOL_NAME,
@@ -121,6 +137,8 @@ function buildTool(schema: ModelSchema) {
         ...creative
           .filter((f) => ['subject', 'action', 'camera', 'scene', 'ambience', 'sfx', 'music'].includes(f.name))
           .map((f) => f.name),
+        // Forces an explicit yes/no: when optional, the model skips it even on complex scenes.
+        ...creative.filter((f) => f.name === 'thinking').map((f) => f.name),
       ],
     },
   };
@@ -546,6 +564,10 @@ export async function POST(req: NextRequest) {
     // A description lists what is visible ("logo", "cartel"…): that is not a request for on-screen text.
     if (modelSchema.fields.some((f) => f.name === 'on_screen_text') && (fromDescription || !briefAsksForText(message))) {
       clean.on_screen_text = '';
+    }
+    // The version picked in the UI wins unless the brief names one ("v7", "versión 8.2").
+    if (modelSchema.id === 'midjourney' && !/\b(v|versi[oó]n)\s*\.?\s*\d/i.test(message)) {
+      delete clean.v;
     }
     return NextResponse.json({
       explanation: typeof explanation === 'string' && explanation.trim() ? explanation : 'Done.',

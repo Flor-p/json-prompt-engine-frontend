@@ -1,14 +1,25 @@
 export function transformMidjourney(data: Record<string, any>): string {
   const parts: string[] = [];
+  const version = Number(data.v) || 0;
+  const imageUrl = typeof data.image_prompt === 'string' ? data.image_prompt.trim() : '';
 
-  if (data.image_prompt) parts.push(data.image_prompt);
   if (data.subject) parts.push(data.subject);
   if (data.style) parts.push(data.style);
   if (data.mood) parts.push(data.mood);
   if (data.lighting) parts.push(data.lighting);
   if (data.camera) parts.push(data.camera);
 
-  let prompt = parts.filter(Boolean).join(', ');
+  // Midjourney renders the words found inside double quotes.
+  // One quoted block per line: a raw line break would split the prompt.
+  const textLines = typeof data.on_screen_text === 'string'
+    ? data.on_screen_text.replace(/["“”]/g, '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+    : [];
+  if (textLines.length > 0) {
+    parts.push(`with the text ${textLines.map((line) => `"${line}"`).join(', ')}`);
+  }
+
+  // Image URLs go first, separated by a space: a trailing comma becomes part of the URL.
+  let prompt = [imageUrl, parts.map((part) => String(part).trim().replace(/[.,;\s]+$/, '')).filter(Boolean).join(', ')].filter(Boolean).join(' ');
 
   const params: string[] = [];
 
@@ -36,12 +47,23 @@ export function transformMidjourney(data: Record<string, any>): string {
     params.push(`--sref ${data.sref}`);
   }
 
-  if (data.iw !== undefined && data.iw !== 1) {
+  if (imageUrl && data.iw !== undefined && data.iw !== 1) {
     params.push(`--iw ${data.iw}`);
   }
 
-  if (data.hd_mode) {
-    params.push(`--hd`);
+  // Version-specific flags: Midjourney rejects them on versions that do not support them.
+  if (data.hd_mode && version >= 8) {
+    params.push('--hd');
+  }
+
+  if (data.thinking && version === 9) {
+    params.push('--thinking');
+  }
+
+  if (data.tile === 'both') {
+    params.push('--tile');
+  } else if ((data.tile === 'x' || data.tile === 'y') && version === 9) {
+    params.push(`--tile ${data.tile}`);
   }
 
   if (data.negative) {

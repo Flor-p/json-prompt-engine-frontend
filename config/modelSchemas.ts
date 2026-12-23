@@ -11,6 +11,8 @@ export interface Field {
   max?: number;
   step?: number;
   description?: string;
+  /** Show the field only when another field holds one of these values. */
+  visibleWhen?: { field: string; values: string[] };
 }
 
 export interface ModelSchema {
@@ -238,6 +240,14 @@ export const MODEL_SCHEMAS: ModelSchema[] = [
         description: 'Camera angle or lens'
       },
       {
+        name: 'on_screen_text',
+        label: 'Text in Image',
+        type: 'text',
+        defaultValue: '',
+        placeholder: 'e.g., OPEN ALL NIGHT (no quotes needed)',
+        description: 'Exact words to render · most reliable in V9'
+      },
+      {
         name: 'negative',
         label: 'Negative Prompt',
         type: 'textarea',
@@ -264,8 +274,9 @@ export const MODEL_SCHEMAS: ModelSchema[] = [
         name: 'v',
         label: 'Version (--v)',
         type: 'select',
-        defaultValue: '8.2',
+        defaultValue: '9',
         options: [
+          { value: '9', label: 'V9 (default)' },
           { value: '8.2', label: 'V8.2' },
           { value: '8.1', label: 'V8.1' },
           { value: '8.0', label: 'V8.0' },
@@ -274,6 +285,14 @@ export const MODEL_SCHEMAS: ModelSchema[] = [
           { value: '6', label: 'V6' }
         ],
         description: 'Midjourney version'
+      },
+      {
+        name: 'thinking',
+        label: 'Thinking (--thinking)',
+        type: 'checkbox',
+        defaultValue: false,
+        description: 'Thinking: for complex scenes, layouts or long text (uses more GPU time)',
+        visibleWhen: { field: 'v', values: ['9'] }
       },
       {
         name: 'stylize',
@@ -334,7 +353,21 @@ export const MODEL_SCHEMAS: ModelSchema[] = [
         label: 'HD Mode',
         type: 'checkbox',
         defaultValue: true,
-        description: 'Run in HD mode (3x faster in V8.1)'
+        description: 'HD: 2048px images (uses more GPU time than SD)',
+        visibleWhen: { field: 'v', values: ['9', '8.2', '8.1', '8.0'] }
+      },
+      {
+        name: 'tile',
+        label: 'Tile (--tile)',
+        type: 'select',
+        defaultValue: 'off',
+        options: [
+          { value: 'off', label: 'Off' },
+          { value: 'both', label: 'Both directions' },
+          { value: 'x', label: 'Horizontal only (V9)' },
+          { value: 'y', label: 'Vertical only (V9)' }
+        ],
+        description: 'Seamless repeating pattern'
       }
     ]
   },
@@ -1054,3 +1087,7 @@ export const getModelById = (id: string): ModelSchema | undefined => {
 export const getModelsByTab = (tab: 'image' | 'video'): ModelSchema[] => {
   return MODEL_SCHEMAS.filter(model => model.tab === tab);
 };
+
+/** False when the field does not apply to the current values (e.g. Thinking outside Midjourney V9). */
+export const isFieldVisible = (field: Field, data: Record<string, any>): boolean =>
+  !field.visibleWhen || field.visibleWhen.values.includes(String(data[field.visibleWhen.field] ?? ''));
