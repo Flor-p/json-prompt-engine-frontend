@@ -137,6 +137,8 @@ function buildTool(schema: ModelSchema) {
         ...creative
           .filter((f) => ['subject', 'action', 'camera', 'scene', 'ambience', 'sfx', 'music'].includes(f.name))
           .map((f) => f.name),
+        // Forces an explicit yes/no: when optional, the model skips it even on complex scenes.
+        ...creative.filter((f) => f.name === 'thinking').map((f) => f.name),
       ],
     },
   };

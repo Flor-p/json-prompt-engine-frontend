@@ -10,13 +10,16 @@ export function transformMidjourney(data: Record<string, any>): string {
   if (data.camera) parts.push(data.camera);
 
   // Midjourney renders the words found inside double quotes.
-  const text = typeof data.on_screen_text === 'string'
-    ? data.on_screen_text.replace(/["“”]/g, '').trim()
-    : '';
-  if (text) parts.push(`with the text "${text}"`);
+  // One quoted block per line: a raw line break would split the prompt.
+  const textLines = typeof data.on_screen_text === 'string'
+    ? data.on_screen_text.replace(/["“”]/g, '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+    : [];
+  if (textLines.length > 0) {
+    parts.push(`with the text ${textLines.map((line) => `"${line}"`).join(', ')}`);
+  }
 
   // Image URLs go first, separated by a space: a trailing comma becomes part of the URL.
-  let prompt = [imageUrl, parts.filter(Boolean).join(', ')].filter(Boolean).join(' ');
+  let prompt = [imageUrl, parts.map((part) => String(part).trim().replace(/[.,;\s]+$/, '')).filter(Boolean).join(', ')].filter(Boolean).join(' ');
 
   const params: string[] = [];
 
